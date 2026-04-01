@@ -1,4 +1,12 @@
-import type { LinearIssue, DashboardStats, StatusCount, PriorityCount } from "./types"
+import type {
+  LinearIssue,
+  DashboardStats,
+  StatusCount,
+  PriorityCount,
+  CycleTimeEntry,
+  VelocityStats,
+  WeeklyThroughput,
+} from "./types"
 
 const LINEAR_API_URL = "https://api.linear.app/graphql"
 
@@ -211,4 +219,75 @@ function statusOrder(name: string): number {
     "Duplicate": 11,
   }
   return order[name] ?? 99
+}
+
+// ─── Cycle Time Analytics ────────────────────────────────────────────
+
+export async function fetchVelocityStats(): Promise<VelocityStats> {
+  const issues = await fetchAllIssues()
+
+  const completedIssues: CycleTimeEntry[] = issues
+    .filter((i) => i.statusType === "completed")
+    .map((issue) => {
+      const created = new Date(issue.createdAt).getTime()
+      const updated = new Date(issue.updatedAt).getTime()
+      const totalDays = Math.max(0, (updated - created) / (1000 * 60 * 60 * 24))
+      return { issue, totalDays: Math.round(totalDays * 10) / 10 }
+    })
+    .sort((a, b) => a.totalDays - b.totalDays)
+
+  const cycleTimes = completedIssues.map((e) => e.totalDays)
+  const avgCycleTime =
+    cycleTimes.length > 0
+      ? Math.round((cycleTimes.reduce((s, v) => s + v, 0) / cycleTimes.length) * 10) / 10
+      : 0
+  const medianCycleTime =
+    cycleTimes.length > 0
+      ? cycleTimes[Math.floor(cycleTimes.length / 2)]
+      : 0
+
+  // Weekly throughput (last 12 weeks)
+  const weeklyThroughput: WeeklyThroughput[] = []
+  const now = new Date()
+  for (let w = 11; w >= 0; w--) {
+    const weekStart = new Date(now)
+    weekStart.setDate(weekStart.getDate() - w * 7 - weekStart.getDay())
+    weekStart.setHours(0, 0, 0, 0)
+    const weekEnd = new Date(weekStart)
+    weekEnd.setDate(weekEnd.getDate() + 7)
+
+    const count = issues.filter((i) => {
+      if (i.statusType !== "completed") return false
+      const updated = new Date(i.updatedAt).getTime()
+      return updated >= weekStart.getTime() && updated < weekEnd.getTime()
+    }).length
+
+    const label = `${weekStart.getMonth() + 1}/${weekStart.getDate()}`
+    weeklyThroughput.push({ weekLabel: label, weekStart: weekStart.toISOString(), count })
+  }
+
+  const backlogCount = issues.filter(
+    (i) => i.statusType === "backlog" || i.statusType === "unstarted",
+  ).length
+  const inProgressCount = issues.filter((i) => i.statusType === "started").length
+
+  // Forecast: at current avg throughput, how many weeks to clear backlog + in-progress
+  const recentWeeks = weeklyThroughput.slice(-4)
+  const avgWeeklyThroughput =
+    recentWeeks.length > 0
+      ? recentWeeks.reduce((s, w) => s + w.count, 0) / recentWeeks.length
+      : 0
+  const remaining = backlogCount + inProgressCount
+  const forecastWeeks =
+    avgWeeklyThroughput > 0 ? Math.ceil(remaining / avgWeeklyThroughput) : -1
+
+  return {
+    avgCycleTime,
+    medianCycleTime,
+    completedIssues,
+    weeklyThroughput,
+    backlogCount,
+    inProgressCount,
+    forecastWeeks,
+  }
 }

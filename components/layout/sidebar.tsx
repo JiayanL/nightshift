@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { LayoutDashboard, ListTodo, Moon, PanelLeftClose, PanelLeft } from "lucide-react"
+import { LayoutDashboard, ListTodo, Activity, Moon, PanelLeftClose, PanelLeft } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {
@@ -15,6 +15,7 @@ import { useSidebar } from "./sidebar-context"
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/issues", label: "Issues", icon: ListTodo },
+  { href: "/velocity", label: "Velocity", icon: Activity },
 ]
 
 export function Sidebar() {
