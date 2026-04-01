@@ -10,6 +10,8 @@ import type {
   CycleTimeEntry,
   VelocityStats,
   WeeklyThroughput,
+  AssigneeWorkload,
+  WorkloadStats,
 } from "./types"
 
 const LINEAR_API_URL = "https://api.linear.app/graphql"
@@ -356,5 +358,74 @@ export async function fetchVelocityStats(): Promise<VelocityStats> {
     backlogCount,
     inProgressCount,
     forecastWeeks,
+  }
+}
+
+// ─── Team Workload Heatmap ───────────────────────────────────────────
+
+const PRIORITY_WEIGHTS: Record<number, number> = {
+  0: 0.5, // None
+  1: 4,   // Urgent
+  2: 3,   // High
+  3: 2,   // Medium
+  4: 1,   // Low
+}
+
+function capacityLevel(score: number): "green" | "yellow" | "red" {
+  if (score <= 10) return "green"
+  if (score <= 20) return "yellow"
+  return "red"
+}
+
+export async function fetchWorkloadStats(): Promise<WorkloadStats> {
+  const issues = await fetchAllIssues()
+
+  const activeIssues = issues.filter((i) => !TERMINAL_STATUSES.has(i.status))
+  const unassignedCount = activeIssues.filter((i) => !i.assignee).length
+
+  const assigneeMap = new Map<string, { issues: typeof activeIssues }>()
+  const statusSet = new Set<string>()
+
+  for (const issue of activeIssues) {
+    if (!issue.assignee) continue
+    statusSet.add(issue.status)
+    const entry = assigneeMap.get(issue.assignee)
+    if (entry) {
+      entry.issues.push(issue)
+    } else {
+      assigneeMap.set(issue.assignee, { issues: [issue] })
+    }
+  }
+
+  const statuses = Array.from(statusSet).sort((a, b) => statusOrder(a) - statusOrder(b))
+
+  const assignees: AssigneeWorkload[] = Array.from(assigneeMap.entries())
+    .map(([assignee, { issues: assigneeIssues }]) => {
+      const byStatus: Record<string, number> = {}
+      const byPriority: Record<string, number> = {}
+      let weightedScore = 0
+
+      for (const issue of assigneeIssues) {
+        byStatus[issue.status] = (byStatus[issue.status] ?? 0) + 1
+        byPriority[issue.priority.name] = (byPriority[issue.priority.name] ?? 0) + 1
+        weightedScore += PRIORITY_WEIGHTS[issue.priority.value] ?? 1
+      }
+
+      return {
+        assignee,
+        issueCount: assigneeIssues.length,
+        weightedScore: Math.round(weightedScore * 10) / 10,
+        capacityLevel: capacityLevel(Math.round(weightedScore * 10) / 10),
+        byStatus,
+        byPriority,
+      }
+    })
+    .sort((a, b) => b.weightedScore - a.weightedScore)
+
+  return {
+    assignees,
+    unassignedCount,
+    totalActive: activeIssues.length,
+    statuses,
   }
 }

@@ -83,3 +83,20 @@ export interface VelocityStats {
   inProgressCount: number
   forecastWeeks: number
 }
+
+// Team Workload Heatmap
+export interface AssigneeWorkload {
+  assignee: string
+  issueCount: number
+  weightedScore: number
+  capacityLevel: "green" | "yellow" | "red"
+  byStatus: Record<string, number>
+  byPriority: Record<string, number>
+}
+
+export interface WorkloadStats {
+  assignees: AssigneeWorkload[]
+  unassignedCount: number
+  totalActive: number
+  statuses: string[]
+}
