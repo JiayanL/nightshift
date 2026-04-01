@@ -276,7 +276,7 @@ export async function fetchWorkloadStats(): Promise<WorkloadStats> {
         assignee,
         issueCount: assigneeIssues.length,
         weightedScore: Math.round(weightedScore * 10) / 10,
-        capacityLevel: capacityLevel(weightedScore),
+        capacityLevel: capacityLevel(Math.round(weightedScore * 10) / 10),
         byStatus,
         byPriority,
       }
