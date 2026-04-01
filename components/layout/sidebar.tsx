@@ -24,13 +24,13 @@ export function Sidebar() {
   return (
     <aside
       className={cn(
-        "fixed inset-y-0 left-0 z-50 flex flex-col border-r border-sidebar-border bg-sidebar transition-all duration-200",
+        "fixed inset-y-0 left-0 z-50 flex flex-col border-r border-sidebar-border bg-sidebar transition-all duration-200 shadow-[2px_0_6px_rgba(0,0,0,0.06)] dark:shadow-[2px_0_8px_rgba(0,0,0,0.15)]",
         collapsed ? "w-16" : "w-56"
       )}
     >
       <div className="flex h-12 items-center gap-2 px-4">
-        <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent/20">
-          <Moon className="h-3.5 w-3.5 text-accent" />
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent/15">
+          <Moon className="h-4 w-4 text-accent" />
         </div>
         {!collapsed && (
           <span className="text-sm font-semibold tracking-tight text-sidebar-foreground">
@@ -47,7 +47,7 @@ export function Sidebar() {
               key={item.href}
               href={item.href}
               className={cn(
-                "relative flex items-center gap-3 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors",
+                "relative flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors",
                 isActive
                   ? "text-sidebar-foreground bg-sidebar-accent"
                   : "text-sidebar-foreground/50 hover:text-sidebar-foreground/80 hover:bg-sidebar-accent"
