@@ -70,13 +70,13 @@ export function IssuesTable({ issues }: IssuesTableProps) {
     <div className="space-y-4">
       <Filters table={table} />
 
-      <div className="rounded-lg border border-border">
+      <div className="rounded-lg border border-border bg-card shadow-[0_2px_8px_rgba(0,0,0,0.25)] overflow-hidden">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id} className="hover:bg-transparent border-border">
+              <TableRow key={headerGroup.id} className="hover:bg-transparent border-border bg-card">
                 {headerGroup.headers.map((header) => (
-                  <TableHead key={header.id} className="h-8 text-[11px] uppercase tracking-wider font-medium text-muted-foreground">
+                  <TableHead key={header.id}>
                     {header.isPlaceholder ? null : (
                       <button
                         className="inline-flex items-center gap-1 hover:text-foreground transition-colors"
@@ -105,9 +105,9 @@ export function IssuesTable({ issues }: IssuesTableProps) {
           <TableBody>
             {table.getRowModel().rows.length ? (
               table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id} className="h-9 hover:bg-white/[0.03] border-border">
+                <TableRow key={row.id} className="h-9 hover:bg-white/[0.04] border-border transition-colors">
                   {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id} className="py-1.5">
+                    <TableCell key={cell.id}>
                       {flexRender(
                         cell.column.columnDef.cell,
                         cell.getContext()

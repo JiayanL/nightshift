@@ -27,7 +27,7 @@ export const columns: ColumnDef<LinearIssue>[] = [
     accessorKey: "id",
     header: "ID",
     cell: ({ row }) => (
-      <span className="font-mono text-[11px] text-muted-foreground">
+      <span className="font-mono text-[11px] text-muted-foreground whitespace-nowrap">
         {row.getValue("id")}
       </span>
     ),
@@ -37,14 +37,14 @@ export const columns: ColumnDef<LinearIssue>[] = [
     accessorKey: "title",
     header: "Title",
     cell: ({ row }) => (
-      <div className="max-w-md">
+      <div className="max-w-[400px]">
         <a
           href={row.original.url}
           target="_blank"
           rel="noopener noreferrer"
           className="group inline-flex items-center gap-1.5 text-[13px] font-medium hover:underline"
         >
-          <span className="line-clamp-1">{row.getValue("title")}</span>
+          <span className="truncate">{row.getValue("title")}</span>
           <ExternalLink className="h-3 w-3 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
         </a>
       </div>
@@ -79,15 +79,15 @@ export const columns: ColumnDef<LinearIssue>[] = [
       const labels = row.getValue("labels") as string[]
       if (labels.length === 0) return <span className="text-muted-foreground text-[13px]">-</span>
       return (
-        <div className="flex flex-wrap gap-1">
-          {labels.slice(0, 3).map((label) => (
-            <Badge key={label} variant="secondary" className="text-[11px] px-1.5 py-0 h-5 font-normal">
+        <div className="flex flex-nowrap gap-1 max-w-[200px] overflow-hidden">
+          {labels.slice(0, 2).map((label) => (
+            <Badge key={label} variant="secondary" className="text-[11px] px-1.5 py-0 h-5 font-normal truncate max-w-[90px]">
               {label}
             </Badge>
           ))}
-          {labels.length > 3 && (
-            <Badge variant="secondary" className="text-[11px] px-1.5 py-0 h-5 font-normal">
-              +{labels.length - 3}
+          {labels.length > 2 && (
+            <Badge variant="secondary" className="text-[11px] px-1.5 py-0 h-5 font-normal shrink-0">
+              +{labels.length - 2}
             </Badge>
           )}
         </div>
@@ -98,7 +98,7 @@ export const columns: ColumnDef<LinearIssue>[] = [
     accessorKey: "team",
     header: "Team",
     cell: ({ row }) => (
-      <span className="text-[13px] text-muted-foreground">
+      <span className="text-[13px] text-muted-foreground truncate max-w-[120px] block">
         {row.getValue("team")}
       </span>
     ),

@@ -63,12 +63,13 @@ export function StatusChart({ byStatus }: StatusChartProps) {
               </Pie>
               <Tooltip
                 contentStyle={{
-                  backgroundColor: "oklch(0.19 0.004 260)",
-                  border: "1px solid oklch(1 0 0 / 8%)",
+                  backgroundColor: "oklch(0.22 0.006 260)",
+                  border: "1px solid oklch(1 0 0 / 10%)",
                   borderRadius: "6px",
                   color: "#e5e5e5",
                   fontSize: "13px",
                   padding: "6px 10px",
+                  boxShadow: "0 2px 8px rgba(0,0,0,0.3)",
                 }}
               />
               <Legend
