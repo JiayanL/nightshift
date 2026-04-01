@@ -4,7 +4,6 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { LayoutDashboard, ListTodo, Moon, PanelLeftClose, PanelLeft } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import {
@@ -12,6 +11,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { useSidebar } from "./sidebar-context"
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -20,7 +20,7 @@ const navItems = [
 
 export function Sidebar() {
   const pathname = usePathname()
-  const [collapsed, setCollapsed] = useState(false)
+  const { collapsed, toggle } = useSidebar()
 
   return (
     <aside
@@ -76,7 +76,7 @@ export function Sidebar() {
           variant="ghost"
           size="sm"
           className="w-full justify-center text-sidebar-foreground/50 hover:text-sidebar-foreground"
-          onClick={() => setCollapsed(!collapsed)}
+          onClick={toggle}
         >
           {collapsed ? (
             <PanelLeft className="h-4 w-4" />

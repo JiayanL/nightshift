@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Sidebar } from "@/components/layout/sidebar";
+import { Shell } from "@/components/layout/shell";
+import { SidebarProvider } from "@/components/layout/sidebar-context";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 const geistSans = Geist({
@@ -31,10 +33,10 @@ export default function RootLayout({
     >
       <body className="min-h-full flex">
         <TooltipProvider>
-          <Sidebar />
-          <main className="flex-1 pl-56 min-h-screen">
-            <div className="p-8">{children}</div>
-          </main>
+          <SidebarProvider>
+            <Sidebar />
+            <Shell>{children}</Shell>
+          </SidebarProvider>
         </TooltipProvider>
       </body>
     </html>
