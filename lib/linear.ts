@@ -1,58 +1,137 @@
-import { LinearClient } from "@linear/sdk"
 import type { LinearIssue, DashboardStats, StatusCount, PriorityCount } from "./types"
 
-function getClient(): LinearClient {
+const LINEAR_API_URL = "https://api.linear.app/graphql"
+
+function getApiKey(): string {
   const apiKey = process.env.LINEAR_API_KEY
   if (!apiKey) {
     throw new Error("LINEAR_API_KEY environment variable is not set")
   }
-  return new LinearClient({ apiKey })
+  return apiKey
+}
+
+interface RawIssueNode {
+  identifier: string
+  title: string
+  description: string | null
+  priority: number
+  url: string
+  createdAt: string
+  updatedAt: string
+  state: { name: string; type: string } | null
+  assignee: { name: string } | null
+  creator: { name: string } | null
+  team: { name: string; id: string } | null
+  labels: { nodes: { name: string }[] }
+}
+
+interface GraphQLResponse {
+  data: {
+    issues: {
+      nodes: RawIssueNode[]
+      pageInfo: {
+        hasNextPage: boolean
+        endCursor: string | null
+      }
+    }
+  }
+  errors?: { message: string }[]
+}
+
+const ISSUES_QUERY = `
+  query FetchIssues($first: Int!, $after: String) {
+    issues(first: $first, after: $after) {
+      nodes {
+        identifier
+        title
+        description
+        priority
+        url
+        createdAt
+        updatedAt
+        state {
+          name
+          type
+        }
+        assignee {
+          name
+        }
+        creator {
+          name
+        }
+        team {
+          name
+          id
+        }
+        labels {
+          nodes {
+            name
+          }
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+`
+
+async function linearQuery(query: string, variables: Record<string, unknown>): Promise<GraphQLResponse> {
+  const res = await fetch(LINEAR_API_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: getApiKey(),
+    },
+    body: JSON.stringify({ query, variables }),
+  })
+
+  if (!res.ok) {
+    throw new Error(`Linear API error: ${res.status} ${res.statusText}`)
+  }
+
+  const json = await res.json() as GraphQLResponse
+  if (json.errors?.length) {
+    throw new Error(`Linear GraphQL error: ${json.errors[0].message}`)
+  }
+
+  return json
 }
 
 export async function fetchAllIssues(): Promise<LinearIssue[]> {
-  const client = getClient()
   const allIssues: LinearIssue[] = []
   let hasNextPage = true
   let cursor: string | undefined
 
   while (hasNextPage) {
-    const issues = await client.issues({
-      first: 100,
-      after: cursor,
-      orderBy: client.constructor ? undefined : undefined,
-    })
+    const response = await linearQuery(ISSUES_QUERY, { first: 100, after: cursor })
+    const { nodes, pageInfo } = response.data.issues
 
-    const nodes = issues.nodes
     for (const issue of nodes) {
-      const state = await issue.state
-      const assignee = await issue.assignee
-      const creator = await issue.creator
-      const team = await issue.team
-      const labels = await issue.labels()
-
       allIssues.push({
         id: issue.identifier,
         title: issue.title,
         description: issue.description ?? null,
-        status: state?.name ?? "Unknown",
-        statusType: state?.type ?? "unknown",
+        status: issue.state?.name ?? "Unknown",
+        statusType: issue.state?.type ?? "unknown",
         priority: {
           value: issue.priority,
           name: priorityName(issue.priority),
         },
-        labels: labels.nodes.map((l) => l.name),
+        labels: issue.labels.nodes.map((l) => l.name),
         url: issue.url,
-        createdAt: issue.createdAt.toISOString(),
-        updatedAt: issue.updatedAt.toISOString(),
-        createdBy: creator?.name ?? null,
-        assignee: assignee?.name ?? null,
-        team: team?.name ?? "Unknown",
-        teamId: team?.id ?? "",
+        createdAt: issue.createdAt,
+        updatedAt: issue.updatedAt,
+        createdBy: issue.creator?.name ?? null,
+        assignee: issue.assignee?.name ?? null,
+        team: issue.team?.name ?? "Unknown",
+        teamId: issue.team?.id ?? "",
       })
     }
 
-    hasNextPage = issues.pageInfo.hasNextPage
-    cursor = issues.pageInfo.endCursor ?? undefined
+    hasNextPage = pageInfo.hasNextPage
+    cursor = pageInfo.endCursor ?? undefined
   }
 
   return allIssues
