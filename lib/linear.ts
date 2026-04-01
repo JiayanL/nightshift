@@ -3,6 +3,13 @@ import type {
   DashboardStats,
   StatusCount,
   PriorityCount,
+  StalenessThreshold,
+  StaleIssue,
+  StaleIssueStats,
+  BottleneckSummary,
+  CycleTimeEntry,
+  VelocityStats,
+  WeeklyThroughput,
   AssigneeWorkload,
   WorkloadStats,
 } from "./types"
@@ -220,9 +227,141 @@ function statusOrder(name: string): number {
   return order[name] ?? 99
 }
 
-// ─── Team Workload Heatmap ───────────────────────────────────────────
+// ─── Stale Issue Detector ────────────────────────────────────────────
 
-const TERMINAL_STATUSES = new Set(["Done", "Merged", "Rejected", "Canceled", "Duplicate"])
+const DEFAULT_THRESHOLDS: StalenessThreshold[] = [
+  { status: "Backlog", days: 14 },
+  { status: "Triaged", days: 7 },
+  { status: "Approved", days: 5 },
+  { status: "Todo", days: 7 },
+  { status: "In Progress", days: 5 },
+  { status: "PR Created", days: 3 },
+  { status: "In Review", days: 3 },
+]
+
+export const TERMINAL_STATUSES = new Set(["Done", "Merged", "Rejected", "Canceled", "Duplicate"])
+
+function daysSince(dateStr: string): number {
+  const now = Date.now()
+  const then = new Date(dateStr).getTime()
+  return Math.floor((now - then) / (1000 * 60 * 60 * 24))
+}
+
+export async function fetchStaleIssueStats(
+  thresholds: StalenessThreshold[] = DEFAULT_THRESHOLDS,
+): Promise<StaleIssueStats> {
+  const issues = await fetchAllIssues()
+
+  const activeIssues = issues.filter((i) => !TERMINAL_STATUSES.has(i.status))
+  const thresholdMap = new Map(thresholds.map((t) => [t.status, t.days]))
+
+  const staleIssues: StaleIssue[] = []
+  const bottleneckMap = new Map<string, BottleneckSummary>()
+
+  for (const issue of activeIssues) {
+    const threshold = thresholdMap.get(issue.status)
+    if (threshold === undefined) continue
+
+    const staleDays = daysSince(issue.updatedAt)
+
+    if (!bottleneckMap.has(issue.status)) {
+      bottleneckMap.set(issue.status, { status: issue.status, staleCount: 0, totalCount: 0 })
+    }
+    const bn = bottleneckMap.get(issue.status)!
+    bn.totalCount++
+
+    if (staleDays >= threshold) {
+      staleIssues.push({ issue, staleDays, threshold })
+      bn.staleCount++
+    }
+  }
+
+  staleIssues.sort((a, b) => b.staleDays - a.staleDays)
+
+  const bottlenecks = Array.from(bottleneckMap.values())
+    .filter((b) => b.staleCount > 0)
+    .sort((a, b) => b.staleCount - a.staleCount)
+
+  return {
+    staleIssues,
+    bottlenecks,
+    totalStale: staleIssues.length,
+    totalActive: activeIssues.length,
+  }
+}
+
+// ─── Cycle Time Analytics ────────────────────────────────────────────
+
+export async function fetchVelocityStats(): Promise<VelocityStats> {
+  const issues = await fetchAllIssues()
+
+  const completedIssues: CycleTimeEntry[] = issues
+    .filter((i) => i.statusType === "completed")
+    .map((issue) => {
+      const created = new Date(issue.createdAt).getTime()
+      const updated = new Date(issue.updatedAt).getTime()
+      const totalDays = Math.max(0, (updated - created) / (1000 * 60 * 60 * 24))
+      return { issue, totalDays: Math.round(totalDays * 10) / 10 }
+    })
+    .sort((a, b) => a.totalDays - b.totalDays)
+
+  const cycleTimes = completedIssues.map((e) => e.totalDays)
+  const avgCycleTime =
+    cycleTimes.length > 0
+      ? Math.round((cycleTimes.reduce((s, v) => s + v, 0) / cycleTimes.length) * 10) / 10
+      : 0
+  const medianCycleTime =
+    cycleTimes.length > 0
+      ? cycleTimes[Math.floor(cycleTimes.length / 2)]
+      : 0
+
+  // Weekly throughput (last 12 weeks)
+  const weeklyThroughput: WeeklyThroughput[] = []
+  const now = new Date()
+  for (let w = 11; w >= 0; w--) {
+    const weekStart = new Date(now)
+    weekStart.setDate(weekStart.getDate() - w * 7 - weekStart.getDay())
+    weekStart.setHours(0, 0, 0, 0)
+    const weekEnd = new Date(weekStart)
+    weekEnd.setDate(weekEnd.getDate() + 7)
+
+    const count = issues.filter((i) => {
+      if (i.statusType !== "completed") return false
+      const updated = new Date(i.updatedAt).getTime()
+      return updated >= weekStart.getTime() && updated < weekEnd.getTime()
+    }).length
+
+    const label = `${weekStart.getMonth() + 1}/${weekStart.getDate()}`
+    weeklyThroughput.push({ weekLabel: label, weekStart: weekStart.toISOString(), count })
+  }
+
+  const backlogCount = issues.filter(
+    (i) => i.statusType === "backlog" || i.statusType === "unstarted",
+  ).length
+  const inProgressCount = issues.filter((i) => i.statusType === "started").length
+
+  // Forecast: at current avg throughput, how many weeks to clear backlog + in-progress
+  const recentWeeks = weeklyThroughput.slice(-4)
+  const avgWeeklyThroughput =
+    recentWeeks.length > 0
+      ? recentWeeks.reduce((s, w) => s + w.count, 0) / recentWeeks.length
+      : 0
+  const remaining = backlogCount + inProgressCount
+  const forecastWeeks =
+    avgWeeklyThroughput > 0 ? Math.ceil(remaining / avgWeeklyThroughput) : -1
+
+  return {
+    avgCycleTime,
+    medianCycleTime,
+    completedIssues,
+    weeklyThroughput,
+    backlogCount,
+    inProgressCount,
+    forecastWeeks,
+  }
+}
+
+// ─── Team Workload Heatmap ───────────────────────────────────────────
 
 const PRIORITY_WEIGHTS: Record<number, number> = {
   0: 0.5, // None
