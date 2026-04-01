@@ -36,3 +36,20 @@ export interface DashboardStats {
   byPriority: PriorityCount[]
   recentIssues: LinearIssue[]
 }
+
+// Team Workload Heatmap
+export interface AssigneeWorkload {
+  assignee: string
+  issueCount: number
+  weightedScore: number
+  capacityLevel: "green" | "yellow" | "red"
+  byStatus: Record<string, number>
+  byPriority: Record<string, number>
+}
+
+export interface WorkloadStats {
+  assignees: AssigneeWorkload[]
+  unassignedCount: number
+  totalActive: number
+  statuses: string[]
+}
