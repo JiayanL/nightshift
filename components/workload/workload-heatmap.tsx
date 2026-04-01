@@ -90,8 +90,8 @@ export function WorkloadHeatmap({ assignees, statuses }: WorkloadHeatmapProps) {
                           className={`text-center text-sm tabular-nums ${heatColor(count)}`}
                         >
                           <Tooltip>
-                            <TooltipTrigger asChild>
-                              <span>{count || "–"}</span>
+                            <TooltipTrigger className="cursor-default">
+                              {count || "–"}
                             </TooltipTrigger>
                             <TooltipContent>
                               {a.assignee}: {count} in {s}
