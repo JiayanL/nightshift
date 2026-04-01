@@ -23,7 +23,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
-import { ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react"
+import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
 
 interface IssuesTableProps {
   issues: LinearIssue[]
@@ -74,9 +74,9 @@ export function IssuesTable({ issues }: IssuesTableProps) {
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id}>
+              <TableRow key={headerGroup.id} className="hover:bg-transparent border-border">
                 {headerGroup.headers.map((header) => (
-                  <TableHead key={header.id}>
+                  <TableHead key={header.id} className="h-8 text-[11px] uppercase tracking-wider font-medium text-muted-foreground">
                     {header.isPlaceholder ? null : (
                       <button
                         className="inline-flex items-center gap-1 hover:text-foreground transition-colors"
@@ -87,7 +87,13 @@ export function IssuesTable({ issues }: IssuesTableProps) {
                           header.getContext()
                         )}
                         {header.column.getCanSort() && (
-                          <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground" />
+                          header.column.getIsSorted() === "asc" ? (
+                            <ChevronUp className="h-3 w-3" />
+                          ) : header.column.getIsSorted() === "desc" ? (
+                            <ChevronDown className="h-3 w-3" />
+                          ) : (
+                            <ChevronUp className="h-3 w-3 opacity-0 group-hover:opacity-30" />
+                          )
                         )}
                       </button>
                     )}
@@ -99,9 +105,9 @@ export function IssuesTable({ issues }: IssuesTableProps) {
           <TableBody>
             {table.getRowModel().rows.length ? (
               table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id}>
+                <TableRow key={row.id} className="h-9 hover:bg-white/[0.03] border-border">
                   {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
+                    <TableCell key={cell.id} className="py-1.5">
                       {flexRender(
                         cell.column.columnDef.cell,
                         cell.getContext()
@@ -114,7 +120,7 @@ export function IssuesTable({ issues }: IssuesTableProps) {
               <TableRow>
                 <TableCell
                   colSpan={columns.length}
-                  className="h-24 text-center text-muted-foreground"
+                  className="h-24 text-center text-muted-foreground text-[13px]"
                 >
                   No issues found.
                 </TableCell>
@@ -125,31 +131,34 @@ export function IssuesTable({ issues }: IssuesTableProps) {
       </div>
 
       <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
-          {table.getFilteredRowModel().rows.length} issue(s) total
+        <p className="text-[13px] text-muted-foreground">
+          {(() => {
+            const total = table.getFilteredRowModel().rows.length
+            const pageIndex = table.getState().pagination.pageIndex
+            const pageSize = table.getState().pagination.pageSize
+            const start = pageIndex * pageSize + 1
+            const end = Math.min((pageIndex + 1) * pageSize, total)
+            return `${start}\u2013${end} of ${total}`
+          })()}
         </p>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1">
           <Button
-            variant="outline"
-            size="sm"
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 text-muted-foreground"
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
           >
-            <ChevronLeft className="h-4 w-4 mr-1" />
-            Previous
+            <ChevronLeft className="h-4 w-4" />
           </Button>
-          <span className="text-sm text-muted-foreground">
-            Page {table.getState().pagination.pageIndex + 1} of{" "}
-            {table.getPageCount()}
-          </span>
           <Button
-            variant="outline"
-            size="sm"
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 text-muted-foreground"
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
           >
-            Next
-            <ChevronRight className="h-4 w-4 ml-1" />
+            <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
       </div>

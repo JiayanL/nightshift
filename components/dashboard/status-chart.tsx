@@ -36,7 +36,7 @@ export function StatusChart({ byStatus }: StatusChartProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-sm font-medium text-muted-foreground">
+        <CardTitle className="text-[13px] font-medium text-muted-foreground">
           Issues by Status
         </CardTitle>
       </CardHeader>
@@ -63,15 +63,17 @@ export function StatusChart({ byStatus }: StatusChartProps) {
               </Pie>
               <Tooltip
                 contentStyle={{
-                  backgroundColor: "#27272a",
-                  border: "1px solid #3f3f46",
-                  borderRadius: "8px",
-                  color: "#fafafa",
+                  backgroundColor: "oklch(0.19 0.004 260)",
+                  border: "1px solid oklch(1 0 0 / 8%)",
+                  borderRadius: "6px",
+                  color: "#e5e5e5",
+                  fontSize: "13px",
+                  padding: "6px 10px",
                 }}
               />
               <Legend
                 formatter={(value: string) => (
-                  <span className="text-sm text-muted-foreground">{value}</span>
+                  <span className="text-[13px] text-muted-foreground">{value}</span>
                 )}
               />
             </PieChart>

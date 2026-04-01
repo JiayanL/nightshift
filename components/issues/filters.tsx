@@ -51,7 +51,7 @@ export function Filters({ table }: FiltersProps) {
         placeholder="Search issues..."
         value={table.getState().globalFilter ?? ""}
         onChange={(e) => table.setGlobalFilter(e.target.value)}
-        className="h-9 w-64"
+        className="h-8 w-56 text-[13px] placeholder:text-muted-foreground/50"
       />
       <Select
         value={
@@ -65,7 +65,7 @@ export function Filters({ table }: FiltersProps) {
           }
         }}
       >
-        <SelectTrigger className="h-9 w-40">
+        <SelectTrigger className="h-8 w-36 text-[13px]">
           <SelectValue placeholder="Status" />
         </SelectTrigger>
         <SelectContent>
@@ -89,7 +89,7 @@ export function Filters({ table }: FiltersProps) {
           }
         }}
       >
-        <SelectTrigger className="h-9 w-40">
+        <SelectTrigger className="h-8 w-36 text-[13px]">
           <SelectValue placeholder="Priority" />
         </SelectTrigger>
         <SelectContent>
@@ -109,7 +109,7 @@ export function Filters({ table }: FiltersProps) {
             table.resetColumnFilters()
             table.setGlobalFilter("")
           }}
-          className="h-9 px-2 text-muted-foreground"
+          className="h-8 px-2 text-[13px] text-muted-foreground"
         >
           <X className="mr-1 h-4 w-4" />
           Clear

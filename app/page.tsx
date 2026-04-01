@@ -15,9 +15,9 @@ export default async function DashboardPage() {
         title="Dashboard"
         description="Overview of your Linear issues"
       />
-      <div className="space-y-8">
+      <div className="space-y-6">
         <SummaryCards total={stats.total} byStatus={stats.byStatus} />
-        <div className="grid gap-8 lg:grid-cols-2">
+        <div className="grid gap-6 lg:grid-cols-2">
           <StatusChart byStatus={stats.byStatus} />
           <RecentIssues issues={stats.recentIssues} />
         </div>
