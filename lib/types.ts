@@ -36,3 +36,28 @@ export interface DashboardStats {
   byPriority: PriorityCount[]
   recentIssues: LinearIssue[]
 }
+
+// Stale Issue Detector
+export interface StalenessThreshold {
+  status: string
+  days: number
+}
+
+export interface StaleIssue {
+  issue: LinearIssue
+  staleDays: number
+  threshold: number
+}
+
+export interface BottleneckSummary {
+  status: string
+  staleCount: number
+  totalCount: number
+}
+
+export interface StaleIssueStats {
+  staleIssues: StaleIssue[]
+  bottlenecks: BottleneckSummary[]
+  totalStale: number
+  totalActive: number
+}

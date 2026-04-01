@@ -1,4 +1,13 @@
-import type { LinearIssue, DashboardStats, StatusCount, PriorityCount } from "./types"
+import type {
+  LinearIssue,
+  DashboardStats,
+  StatusCount,
+  PriorityCount,
+  StalenessThreshold,
+  StaleIssue,
+  StaleIssueStats,
+  BottleneckSummary,
+} from "./types"
 
 const LINEAR_API_URL = "https://api.linear.app/graphql"
 
@@ -211,4 +220,67 @@ function statusOrder(name: string): number {
     "Duplicate": 11,
   }
   return order[name] ?? 99
+}
+
+// ─── Stale Issue Detector ────────────────────────────────────────────
+
+const DEFAULT_THRESHOLDS: StalenessThreshold[] = [
+  { status: "Backlog", days: 14 },
+  { status: "Triaged", days: 7 },
+  { status: "Approved", days: 5 },
+  { status: "Todo", days: 7 },
+  { status: "In Progress", days: 5 },
+  { status: "PR Created", days: 3 },
+  { status: "In Review", days: 3 },
+]
+
+export const TERMINAL_STATUSES = new Set(["Done", "Merged", "Rejected", "Canceled", "Duplicate"])
+
+function daysSince(dateStr: string): number {
+  const now = Date.now()
+  const then = new Date(dateStr).getTime()
+  return Math.floor((now - then) / (1000 * 60 * 60 * 24))
+}
+
+export async function fetchStaleIssueStats(
+  thresholds: StalenessThreshold[] = DEFAULT_THRESHOLDS,
+): Promise<StaleIssueStats> {
+  const issues = await fetchAllIssues()
+
+  const activeIssues = issues.filter((i) => !TERMINAL_STATUSES.has(i.status))
+  const thresholdMap = new Map(thresholds.map((t) => [t.status, t.days]))
+
+  const staleIssues: StaleIssue[] = []
+  const bottleneckMap = new Map<string, BottleneckSummary>()
+
+  for (const issue of activeIssues) {
+    const threshold = thresholdMap.get(issue.status)
+    if (threshold === undefined) continue
+
+    const staleDays = daysSince(issue.updatedAt)
+
+    if (!bottleneckMap.has(issue.status)) {
+      bottleneckMap.set(issue.status, { status: issue.status, staleCount: 0, totalCount: 0 })
+    }
+    const bn = bottleneckMap.get(issue.status)!
+    bn.totalCount++
+
+    if (staleDays >= threshold) {
+      staleIssues.push({ issue, staleDays, threshold })
+      bn.staleCount++
+    }
+  }
+
+  staleIssues.sort((a, b) => b.staleDays - a.staleDays)
+
+  const bottlenecks = Array.from(bottleneckMap.values())
+    .filter((b) => b.staleCount > 0)
+    .sort((a, b) => b.staleCount - a.staleCount)
+
+  return {
+    staleIssues,
+    bottlenecks,
+    totalStale: staleIssues.length,
+    totalActive: activeIssues.length,
+  }
 }
