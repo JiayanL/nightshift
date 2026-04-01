@@ -70,7 +70,7 @@ export function ThroughputChart({ data }: ThroughputChartProps) {
                   padding: "6px 10px",
                   boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
                 }}
-                formatter={(value: number) => [`${value} issues`, "Completed"]}
+                formatter={(value) => [`${value} issues`, "Completed"]}
               />
               <Bar dataKey="count" fill="#6366f1" radius={[4, 4, 0, 0]} />
             </BarChart>

@@ -87,7 +87,7 @@ export function CycleDistributionChart({ completedIssues }: CycleDistributionCha
                   padding: "6px 10px",
                   boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
                 }}
-                formatter={(value: number) => [`${value} issues`, "Count"]}
+                formatter={(value) => [`${value} issues`, "Count"]}
               />
               <Bar dataKey="count" fill="#22c55e" radius={[4, 4, 0, 0]} />
             </BarChart>
