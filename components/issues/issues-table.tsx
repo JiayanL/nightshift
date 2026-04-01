@@ -70,7 +70,7 @@ export function IssuesTable({ issues }: IssuesTableProps) {
     <div className="space-y-4">
       <Filters table={table} />
 
-      <div className="rounded-lg border border-border bg-card shadow-[0_2px_8px_rgba(0,0,0,0.25)] overflow-hidden">
+      <div className="rounded-lg border border-border bg-card shadow-[0_1px_4px_rgba(0,0,0,0.08)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.25)] overflow-hidden">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -105,7 +105,7 @@ export function IssuesTable({ issues }: IssuesTableProps) {
           <TableBody>
             {table.getRowModel().rows.length ? (
               table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id} className="h-9 hover:bg-white/[0.04] border-border transition-colors">
+                <TableRow key={row.id} className="h-9 hover:bg-muted/50 border-border transition-colors">
                   {row.getVisibleCells().map((cell) => (
                     <TableCell key={cell.id}>
                       {flexRender(

@@ -24,7 +24,7 @@ export function PriorityIcon({ value }: { value: number }) {
             key={bar}
             className={cn(
               "w-[3px] rounded-[1px] transition-colors",
-              bar <= config.bars ? config.color : "bg-zinc-700/50"
+              bar <= config.bars ? config.color : "bg-zinc-300 dark:bg-zinc-700/50"
             )}
             style={{ height: `${bar * 3 + 2}px` }}
           />

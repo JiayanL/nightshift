@@ -1,5 +1,6 @@
 "use client"
 
+import { useSyncExternalStore, useCallback } from "react"
 import {
   PieChart,
   Pie,
@@ -10,6 +11,17 @@ import {
 } from "recharts"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import type { StatusCount } from "@/lib/types"
+
+function useDarkMode() {
+  const subscribe = useCallback((cb: () => void) => {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)")
+    mq.addEventListener("change", cb)
+    return () => mq.removeEventListener("change", cb)
+  }, [])
+  const getSnapshot = () => window.matchMedia("(prefers-color-scheme: dark)").matches
+  const getServerSnapshot = () => false
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
+}
 
 const statusColors: Record<string, string> = {
   "Backlog": "#71717a",
@@ -32,6 +44,7 @@ interface StatusChartProps {
 
 export function StatusChart({ byStatus }: StatusChartProps) {
   const data = byStatus.filter((s) => s.count > 0)
+  const isDark = useDarkMode()
 
   return (
     <Card>
@@ -63,13 +76,13 @@ export function StatusChart({ byStatus }: StatusChartProps) {
               </Pie>
               <Tooltip
                 contentStyle={{
-                  backgroundColor: "oklch(0.22 0.006 260)",
-                  border: "1px solid oklch(1 0 0 / 10%)",
+                  backgroundColor: isDark ? "oklch(0.22 0.006 260)" : "#ffffff",
+                  border: isDark ? "1px solid oklch(1 0 0 / 10%)" : "1px solid oklch(0 0 0 / 10%)",
                   borderRadius: "6px",
-                  color: "#e5e5e5",
+                  color: isDark ? "#e5e5e5" : "#1a1a1a",
                   fontSize: "13px",
                   padding: "6px 10px",
-                  boxShadow: "0 2px 8px rgba(0,0,0,0.3)",
+                  boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
                 }}
               />
               <Legend
