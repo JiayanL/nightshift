@@ -7,16 +7,31 @@ import { PriorityIcon } from "./priority-icon"
 import { Badge } from "@/components/ui/badge"
 import { ExternalLink } from "lucide-react"
 
+function relativeTime(dateStr: string): string {
+  const now = Date.now()
+  const date = new Date(dateStr).getTime()
+  const diff = now - date
+  const minutes = Math.floor(diff / 60000)
+  if (minutes < 1) return "just now"
+  if (minutes < 60) return `${minutes}m ago`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}h ago`
+  const days = Math.floor(hours / 24)
+  if (days < 30) return `${days}d ago`
+  const months = Math.floor(days / 30)
+  return `${months}mo ago`
+}
+
 export const columns: ColumnDef<LinearIssue>[] = [
   {
     accessorKey: "id",
     header: "ID",
     cell: ({ row }) => (
-      <span className="font-mono text-xs text-muted-foreground">
+      <span className="font-mono text-[11px] text-muted-foreground">
         {row.getValue("id")}
       </span>
     ),
-    size: 100,
+    size: 90,
   },
   {
     accessorKey: "title",
@@ -27,7 +42,7 @@ export const columns: ColumnDef<LinearIssue>[] = [
           href={row.original.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="group inline-flex items-center gap-1.5 font-medium hover:underline"
+          className="group inline-flex items-center gap-1.5 text-[13px] font-medium hover:underline"
         >
           <span className="line-clamp-1">{row.getValue("title")}</span>
           <ExternalLink className="h-3 w-3 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
@@ -62,16 +77,16 @@ export const columns: ColumnDef<LinearIssue>[] = [
     header: "Labels",
     cell: ({ row }) => {
       const labels = row.getValue("labels") as string[]
-      if (labels.length === 0) return <span className="text-muted-foreground">-</span>
+      if (labels.length === 0) return <span className="text-muted-foreground text-[13px]">-</span>
       return (
         <div className="flex flex-wrap gap-1">
           {labels.slice(0, 3).map((label) => (
-            <Badge key={label} variant="secondary" className="text-xs">
+            <Badge key={label} variant="secondary" className="text-[11px] px-1.5 py-0 h-5 font-normal">
               {label}
             </Badge>
           ))}
           {labels.length > 3 && (
-            <Badge variant="secondary" className="text-xs">
+            <Badge variant="secondary" className="text-[11px] px-1.5 py-0 h-5 font-normal">
               +{labels.length - 3}
             </Badge>
           )}
@@ -83,7 +98,7 @@ export const columns: ColumnDef<LinearIssue>[] = [
     accessorKey: "team",
     header: "Team",
     cell: ({ row }) => (
-      <span className="text-sm text-muted-foreground">
+      <span className="text-[13px] text-muted-foreground">
         {row.getValue("team")}
       </span>
     ),
@@ -91,17 +106,10 @@ export const columns: ColumnDef<LinearIssue>[] = [
   {
     accessorKey: "updatedAt",
     header: "Updated",
-    cell: ({ row }) => {
-      const date = new Date(row.getValue("updatedAt"))
-      return (
-        <span className="text-sm text-muted-foreground">
-          {date.toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric",
-            year: "numeric",
-          })}
-        </span>
-      )
-    },
+    cell: ({ row }) => (
+      <span className="text-[13px] text-muted-foreground">
+        {relativeTime(row.getValue("updatedAt"))}
+      </span>
+    ),
   },
 ]

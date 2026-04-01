@@ -5,12 +5,12 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 
-const priorityConfig: Record<number, { color: string; label: string }> = {
-  0: { color: "bg-zinc-500", label: "None" },
-  1: { color: "bg-red-500", label: "Urgent" },
-  2: { color: "bg-orange-500", label: "High" },
-  3: { color: "bg-yellow-500", label: "Medium" },
-  4: { color: "bg-blue-500", label: "Low" },
+const priorityConfig: Record<number, { color: string; label: string; bars: number }> = {
+  0: { color: "bg-zinc-600", label: "None", bars: 0 },
+  1: { color: "bg-red-500", label: "Urgent", bars: 4 },
+  2: { color: "bg-orange-500", label: "High", bars: 3 },
+  3: { color: "bg-yellow-500", label: "Medium", bars: 2 },
+  4: { color: "bg-blue-400", label: "Low", bars: 1 },
 }
 
 export function PriorityIcon({ value }: { value: number }) {
@@ -18,11 +18,19 @@ export function PriorityIcon({ value }: { value: number }) {
 
   return (
     <Tooltip>
-      <TooltipTrigger className="inline-flex items-center gap-1.5 cursor-default">
-        <span className={cn("h-2 w-2 rounded-full", config.color)} />
-        <span className="text-sm text-muted-foreground">{config.label}</span>
+      <TooltipTrigger className="inline-flex items-end gap-[2px] cursor-default h-4">
+        {[1, 2, 3, 4].map((bar) => (
+          <span
+            key={bar}
+            className={cn(
+              "w-[3px] rounded-[1px] transition-colors",
+              bar <= config.bars ? config.color : "bg-zinc-700/50"
+            )}
+            style={{ height: `${bar * 3 + 2}px` }}
+          />
+        ))}
       </TooltipTrigger>
-      <TooltipContent>Priority: {config.label}</TooltipContent>
+      <TooltipContent>{config.label}</TooltipContent>
     </Tooltip>
   )
 }

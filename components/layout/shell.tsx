@@ -13,7 +13,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         collapsed ? "pl-16" : "pl-56"
       )}
     >
-      <div className="p-8">{children}</div>
+      <div className="px-6 py-5 animate-in">{children}</div>
     </main>
   )
 }

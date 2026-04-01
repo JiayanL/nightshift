@@ -5,10 +5,10 @@ interface HeaderProps {
 
 export function Header({ title, description }: HeaderProps) {
   return (
-    <div className="mb-8">
-      <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
+    <div className="mb-6">
+      <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
       {description && (
-        <p className="mt-1 text-muted-foreground">{description}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
       )}
     </div>
   )
