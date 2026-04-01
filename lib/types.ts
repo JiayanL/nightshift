@@ -61,3 +61,25 @@ export interface StaleIssueStats {
   totalStale: number
   totalActive: number
 }
+
+// Cycle Time Analytics
+export interface CycleTimeEntry {
+  issue: LinearIssue
+  totalDays: number
+}
+
+export interface WeeklyThroughput {
+  weekLabel: string
+  weekStart: string
+  count: number
+}
+
+export interface VelocityStats {
+  avgCycleTime: number
+  medianCycleTime: number
+  completedIssues: CycleTimeEntry[]
+  weeklyThroughput: WeeklyThroughput[]
+  backlogCount: number
+  inProgressCount: number
+  forecastWeeks: number
+}
