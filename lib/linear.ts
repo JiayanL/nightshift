@@ -12,7 +12,11 @@ import type {
   WeeklyThroughput,
   AssigneeWorkload,
   WorkloadStats,
+  IssueStateHistory,
+  ProcessMiningStats,
+  StateTransition,
 } from "./types"
+import { PROCESS_STATES } from "./types"
 
 const LINEAR_API_URL = "https://api.linear.app/graphql"
 
@@ -43,6 +47,37 @@ interface GraphQLResponse {
   data: {
     issues: {
       nodes: RawIssueNode[]
+      pageInfo: {
+        hasNextPage: boolean
+        endCursor: string | null
+      }
+    }
+  }
+  errors?: { message: string }[]
+}
+
+interface RawHistoryNode {
+  createdAt: string
+  fromState: { name: string } | null
+  toState: { name: string } | null
+}
+
+interface RawIssueWithHistory {
+  identifier: string
+  title: string
+  url: string
+  createdAt: string
+  state: { name: string } | null
+  history: {
+    nodes: RawHistoryNode[]
+    pageInfo: { hasNextPage: boolean; endCursor: string | null }
+  }
+}
+
+interface HistoryGraphQLResponse {
+  data: {
+    issues: {
+      nodes: RawIssueWithHistory[]
       pageInfo: {
         hasNextPage: boolean
         endCursor: string | null
@@ -91,7 +126,7 @@ const ISSUES_QUERY = `
   }
 `
 
-async function linearQuery(query: string, variables: Record<string, unknown>): Promise<GraphQLResponse> {
+async function linearQueryRaw<T>(query: string, variables: Record<string, unknown>): Promise<T> {
   const res = await fetch(LINEAR_API_URL, {
     method: "POST",
     headers: {
@@ -105,12 +140,16 @@ async function linearQuery(query: string, variables: Record<string, unknown>): P
     throw new Error(`Linear API error: ${res.status} ${res.statusText}`)
   }
 
-  const json = await res.json() as GraphQLResponse
+  const json = await res.json() as T & { errors?: { message: string }[] }
   if (json.errors?.length) {
     throw new Error(`Linear GraphQL error: ${json.errors[0].message}`)
   }
 
   return json
+}
+
+async function linearQuery(query: string, variables: Record<string, unknown>): Promise<GraphQLResponse> {
+  return linearQueryRaw<GraphQLResponse>(query, variables)
 }
 
 // ─── In-Memory Cache ─────────────────────────────────────────────────
@@ -456,5 +495,175 @@ export async function fetchWorkloadStats(): Promise<WorkloadStats> {
     unassignedCount,
     totalActive: activeIssues.length,
     statuses,
+  }
+}
+
+// ─── Process Mining (State Machine) ─────────────────────────────────
+
+const ISSUES_WITH_HISTORY_QUERY = `
+  query FetchIssuesWithHistory($first: Int!, $after: String) {
+    issues(first: $first, after: $after) {
+      nodes {
+        identifier
+        title
+        url
+        createdAt
+        state {
+          name
+        }
+        history(first: 100) {
+          nodes {
+            createdAt
+            fromState {
+              name
+            }
+            toState {
+              name
+            }
+          }
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+`
+
+const PROCESS_STATES_SET = new Set<string>(PROCESS_STATES)
+
+function computeTimeInState(
+  issueCreatedAt: string,
+  currentState: string,
+  transitions: StateTransition[],
+): Record<string, number> {
+  const timeInState: Record<string, number> = {}
+
+  // Sort transitions chronologically (oldest first)
+  const sorted = [...transitions].sort(
+    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+  )
+
+  // Build timeline: issue starts in its first known state at creation time
+  const timeline: { state: string; enteredAt: number }[] = []
+
+  if (sorted.length > 0) {
+    // The first transition's fromState is the initial state
+    const firstFrom = sorted[0].fromState
+    if (PROCESS_STATES_SET.has(firstFrom)) {
+      timeline.push({ state: firstFrom, enteredAt: new Date(issueCreatedAt).getTime() })
+    }
+  } else {
+    // No transitions — issue has been in its current state since creation
+    if (PROCESS_STATES_SET.has(currentState)) {
+      timeline.push({ state: currentState, enteredAt: new Date(issueCreatedAt).getTime() })
+    }
+  }
+
+  for (const t of sorted) {
+    if (PROCESS_STATES_SET.has(t.toState)) {
+      timeline.push({ state: t.toState, enteredAt: new Date(t.createdAt).getTime() })
+    }
+  }
+
+  const now = Date.now()
+  for (let i = 0; i < timeline.length; i++) {
+    const entry = timeline[i]
+    const exitTime = i + 1 < timeline.length ? timeline[i + 1].enteredAt : now
+    const days = Math.max(0, (exitTime - entry.enteredAt) / (1000 * 60 * 60 * 24))
+    timeInState[entry.state] = (timeInState[entry.state] ?? 0) + Math.round(days * 10) / 10
+  }
+
+  return timeInState
+}
+
+function median(values: number[]): number {
+  if (values.length === 0) return 0
+  const sorted = [...values].sort((a, b) => a - b)
+  return sorted[Math.floor(sorted.length / 2)]
+}
+
+export async function fetchProcessMiningStats(): Promise<ProcessMiningStats> {
+  const allIssues: RawIssueWithHistory[] = []
+  let hasNextPage = true
+  let cursor: string | undefined
+
+  while (hasNextPage) {
+    const response = await linearQueryRaw<HistoryGraphQLResponse>(
+      ISSUES_WITH_HISTORY_QUERY,
+      { first: 50, after: cursor },
+    )
+    const { nodes, pageInfo } = response.data.issues
+    allIssues.push(...nodes)
+    hasNextPage = pageInfo.hasNextPage
+    cursor = pageInfo.endCursor ?? undefined
+  }
+
+  const transitionCounts: Record<string, number> = {}
+  const issues: IssueStateHistory[] = []
+
+  for (const raw of allIssues) {
+    const currentState = raw.state?.name ?? "Unknown"
+
+    // Filter history to only state transitions within our process states
+    const stateTransitions: StateTransition[] = raw.history.nodes
+      .filter((h) => h.fromState !== null && h.toState !== null)
+      .filter(
+        (h) =>
+          PROCESS_STATES_SET.has(h.fromState!.name) && PROCESS_STATES_SET.has(h.toState!.name),
+      )
+      .map((h) => ({
+        fromState: h.fromState!.name,
+        toState: h.toState!.name,
+        createdAt: h.createdAt,
+      }))
+
+    // Count transitions
+    for (const t of stateTransitions) {
+      const key = `${t.fromState}→${t.toState}`
+      transitionCounts[key] = (transitionCounts[key] ?? 0) + 1
+    }
+
+    const timeInState = computeTimeInState(raw.createdAt, currentState, stateTransitions)
+
+    // Only include issues that have been in at least one process state
+    if (Object.keys(timeInState).length > 0) {
+      issues.push({
+        issueId: raw.identifier,
+        issueTitle: raw.title,
+        issueUrl: raw.url,
+        transitions: stateTransitions,
+        timeInState,
+        currentState,
+      })
+    }
+  }
+
+  // Compute avg and median time-in-state per state
+  const avgTimeInState: Record<string, number> = {}
+  const medianTimeInState: Record<string, number> = {}
+
+  for (const state of PROCESS_STATES) {
+    const values = issues
+      .map((i) => i.timeInState[state])
+      .filter((v): v is number => v !== undefined && v > 0)
+
+    if (values.length > 0) {
+      avgTimeInState[state] =
+        Math.round((values.reduce((s, v) => s + v, 0) / values.length) * 10) / 10
+      medianTimeInState[state] = Math.round(median(values) * 10) / 10
+    } else {
+      avgTimeInState[state] = 0
+      medianTimeInState[state] = 0
+    }
+  }
+
+  return {
+    issues,
+    avgTimeInState,
+    medianTimeInState,
+    transitionCounts,
+    issueCount: issues.length,
   }
 }
