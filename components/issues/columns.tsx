@@ -108,7 +108,7 @@ export const columns: ColumnDef<LinearIssue>[] = [
     header: "Created",
     cell: ({ row }) => (
       <span className="text-[13px] text-muted-foreground">
-        {relativeTime(row.getValue("createdAt"))}
+        {new Date(row.getValue("createdAt") as string).toLocaleDateString()}
       </span>
     ),
   },

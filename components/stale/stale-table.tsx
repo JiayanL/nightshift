@@ -122,7 +122,7 @@ const columns: ColumnDef<StaleIssue>[] = [
     header: "Created",
     cell: ({ row }) => (
       <span className="text-[13px] text-muted-foreground">
-        {relativeTime(row.original.issue.createdAt)}
+        {new Date(row.original.issue.createdAt).toLocaleDateString()}
       </span>
     ),
   },
