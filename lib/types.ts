@@ -101,6 +101,43 @@ export interface WorkloadStats {
   statuses: string[]
 }
 
+// Process Mining (State Machine)
+export const PROCESS_STATES = [
+  "Backlog",
+  "Triaged",
+  "Approved",
+  "In Progress",
+  "PR Created",
+  "In Review",
+  "Merged",
+  "Rejected",
+] as const
+
+export type ProcessState = (typeof PROCESS_STATES)[number]
+
+export interface StateTransition {
+  fromState: string
+  toState: string
+  createdAt: string
+}
+
+export interface IssueStateHistory {
+  issueId: string
+  issueTitle: string
+  issueUrl: string
+  transitions: StateTransition[]
+  timeInState: Record<string, number> // state name → days
+  currentState: string
+}
+
+export interface ProcessMiningStats {
+  issues: IssueStateHistory[]
+  avgTimeInState: Record<string, number> // state name → avg days
+  medianTimeInState: Record<string, number>
+  transitionCounts: Record<string, number> // "fromState→toState" → count
+  issueCount: number
+}
+
 // Devin Playbooks
 export interface Playbook {
   id: string
