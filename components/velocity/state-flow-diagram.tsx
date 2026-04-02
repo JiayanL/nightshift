@@ -32,11 +32,10 @@ const DARK_STATE_STYLES: Record<string, { fill: string; stroke: string; text: st
 }
 
 /*
- * Layout: nodes placed on a staggered grid spanning the full canvas width.
+ * Layout: all happy-path states in one row, Rejected centred below.
  *
- *   Row 0  (y=0.15):   Backlog ──────── Triaged ──────── Approved ──────── In Progress
- *   Row 1  (y=0.55):          PR Created ──────── In Review ──────── Merged
- *   Row 2  (y=0.88):                              Rejected (centred)
+ *   Row 0  (y=0.22):  Backlog ─ Triaged ─ Approved ─ In Progress ─ PR Created ─ In Review ─ Merged
+ *   Row 1  (y=0.78):                              Rejected (centred)
  *
  * x positions are fractions of canvas width; y positions are fractions of
  * canvas height. The actual pixel positions are computed from the measured
@@ -44,15 +43,16 @@ const DARK_STATE_STYLES: Record<string, { fill: string; stroke: string; text: st
  */
 interface NodeLayout { state: string; x: number; y: number }
 
+const HAPPY_PATH = ["Backlog", "Triaged", "Approved", "In Progress", "PR Created", "In Review", "Merged"] as const
+
+// Evenly space the 7 happy-path nodes across the width
 const NODE_LAYOUT: NodeLayout[] = [
-  { state: "Backlog",     x: 0.06, y: 0.15 },
-  { state: "Triaged",     x: 0.30, y: 0.15 },
-  { state: "Approved",    x: 0.54, y: 0.15 },
-  { state: "In Progress", x: 0.82, y: 0.15 },
-  { state: "PR Created",  x: 0.14, y: 0.52 },
-  { state: "In Review",   x: 0.42, y: 0.52 },
-  { state: "Merged",      x: 0.72, y: 0.52 },
-  { state: "Rejected",    x: 0.50, y: 0.88 },
+  ...HAPPY_PATH.map((state, i) => ({
+    state,
+    x: (i + 0.5) / HAPPY_PATH.length,
+    y: 0.22,
+  })),
+  { state: "Rejected", x: 0.50, y: 0.78 },
 ]
 
 // Happy-path edges (sequential flow)
@@ -65,9 +65,9 @@ const HAPPY_EDGES: [string, string][] = [
   ["In Review", "Merged"],
 ]
 
-const NODE_W = 130
+const NODE_W = 120
 const NODE_H = 52
-const CANVAS_H = 420
+const CANVAS_H = 320
 const ARROW_COLOR = "oklch(0.55 0.08 40)"
 const ARROW_COLOR_DARK = "oklch(0.65 0.10 40)"
 const REJECTED_ARROW = "oklch(0.55 0.18 25)"
@@ -184,13 +184,10 @@ export function StateFlowDiagram({ stats }: StateFlowDiagramProps) {
     edges.push({ from, to, count, isHappy: true, isRejected: false })
   }
 
-  // Rejection edges
-  const allStates = NODE_LAYOUT.map((n) => n.state).filter((s) => s !== "Rejected")
-  for (const from of allStates) {
+  // Rejection edges — always show from every happy-path state
+  for (const from of HAPPY_PATH) {
     const count = stats.transitionCounts[`${from}→Rejected`] ?? 0
-    if (count > 0) {
-      edges.push({ from, to: "Rejected", count, isHappy: false, isRejected: true })
-    }
+    edges.push({ from, to: "Rejected", count, isHappy: false, isRejected: true })
   }
 
   // Non-happy, non-rejection edges
