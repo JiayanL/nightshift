@@ -104,6 +104,15 @@ export const columns: ColumnDef<LinearIssue>[] = [
     ),
   },
   {
+    accessorKey: "createdAt",
+    header: "Created",
+    cell: ({ row }) => (
+      <span className="text-[13px] text-muted-foreground">
+        {relativeTime(row.getValue("createdAt"))}
+      </span>
+    ),
+  },
+  {
     accessorKey: "updatedAt",
     header: "Updated",
     cell: ({ row }) => (

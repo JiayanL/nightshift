@@ -105,6 +105,17 @@ export function CompletedTable({ completedIssues }: CompletedTableProps) {
       ),
       size: 120,
     },
+    {
+      accessorFn: (row) => row.issue.createdAt,
+      id: "createdAt",
+      header: "Created",
+      cell: ({ row }) => (
+        <span className="text-sm text-muted-foreground">
+          {new Date(row.original.issue.createdAt).toLocaleDateString()}
+        </span>
+      ),
+      size: 100,
+    },
   ], [])
 
   const table = useReactTable({

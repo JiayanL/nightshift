@@ -117,6 +117,16 @@ const columns: ColumnDef<StaleIssue>[] = [
     ),
   },
   {
+    accessorFn: (row) => row.issue.createdAt,
+    id: "createdAt",
+    header: "Created",
+    cell: ({ row }) => (
+      <span className="text-[13px] text-muted-foreground">
+        {relativeTime(row.original.issue.createdAt)}
+      </span>
+    ),
+  },
+  {
     accessorFn: (row) => row.issue.updatedAt,
     id: "updatedAt",
     header: "Updated",
