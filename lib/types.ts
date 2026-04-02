@@ -100,3 +100,13 @@ export interface WorkloadStats {
   totalActive: number
   statuses: string[]
 }
+
+// Devin Playbooks
+export interface Playbook {
+  id: string
+  title: string
+  macro: string
+  description: string
+  icon: string
+  promptPlaceholder?: string
+}
