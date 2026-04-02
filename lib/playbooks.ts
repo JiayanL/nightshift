@@ -6,7 +6,7 @@ export const playbooks: Playbook[] = [
     title: "Daily Issue Triage",
     macro: "!daily_triage",
     description:
-      "Fetch all open issues, score complexity and confidence, and post a triage report to Slack.",
+      "Triage Backlog issues: score complexity and confidence, update existing Linear tickets to Triaged, and post a report to Slack.",
     icon: "clipboard-list",
   },
   {
