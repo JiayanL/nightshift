@@ -15,6 +15,9 @@ import type {
   IssueStateHistory,
   ProcessMiningStats,
   StateTransition,
+  ReviewItem,
+  ReviewStats,
+  ReviewReason,
 } from "./types"
 import { PROCESS_STATES } from "./types"
 
@@ -666,4 +669,218 @@ export async function fetchProcessMiningStats(): Promise<ProcessMiningStats> {
     transitionCounts,
     issueCount: issues.length,
   }
+}
+
+// ─── Human Review Queue ─────────────────────────────────────────────
+
+interface ReviewRule {
+  match: (issue: LinearIssue) => boolean
+  reason: ReviewReason
+  detail: (issue: LinearIssue) => string
+  suggestedAction: (issue: LinearIssue) => string
+}
+
+const REVIEW_RULES: ReviewRule[] = [
+  {
+    match: (i) => !i.description && !i.assignee && !TERMINAL_STATUSES.has(i.status),
+    reason: "missing_context",
+    detail: () => "Issue has no description and no assignee",
+    suggestedAction: () => "Add a description and assign an owner before triaging",
+  },
+  {
+    match: (i) => i.status === "Triaged" && i.labels.length === 0,
+    reason: "ambiguous_scope",
+    detail: () => "Issue was triaged but has no labels for categorization",
+    suggestedAction: () => "Add labels to clarify scope, then approve",
+  },
+  {
+    match: (i) =>
+      (i.priority.value === 1 || i.priority.value === 2) &&
+      i.status === "Backlog" &&
+      daysSince(i.updatedAt) > 3,
+    reason: "conflicting_signals",
+    detail: (i) =>
+      `${i.priority.name}-priority issue stuck in Backlog for ${daysSince(i.updatedAt)} days`,
+    suggestedAction: () => "Approve and assign to move this forward",
+  },
+  {
+    match: (i) =>
+      i.status === "Approved" && !i.assignee && daysSince(i.updatedAt) > 7,
+    reason: "missing_context",
+    detail: (i) =>
+      `Approved issue has no assignee after ${daysSince(i.updatedAt)} days`,
+    suggestedAction: () => "Assign an owner so work can begin",
+  },
+  {
+    match: (i) =>
+      (i.priority.value === 1 || i.priority.value === 2) &&
+      !!i.description &&
+      i.description.length < 20 &&
+      !TERMINAL_STATUSES.has(i.status),
+    reason: "ambiguous_scope",
+    detail: () => "High-priority issue with minimal description",
+    suggestedAction: () => "Expand the description with acceptance criteria",
+  },
+]
+
+export async function fetchReviewItems(): Promise<ReviewStats> {
+  const issues = await fetchAllIssues()
+
+  const activeIssues = issues.filter((i) => !TERMINAL_STATUSES.has(i.status))
+
+  const items: ReviewItem[] = []
+  const seen = new Set<string>()
+
+  for (const issue of activeIssues) {
+    for (const rule of REVIEW_RULES) {
+      if (rule.match(issue) && !seen.has(issue.id)) {
+        seen.add(issue.id)
+        items.push({
+          issue,
+          reason: rule.reason,
+          reasonDetail: rule.detail(issue),
+          confidence: null,
+          flaggedAt: issue.updatedAt,
+          suggestedAction: rule.suggestedAction(issue),
+        })
+        break // one flag per issue
+      }
+    }
+  }
+
+  items.sort(
+    (a, b) => new Date(b.flaggedAt).getTime() - new Date(a.flaggedAt).getTime(),
+  )
+
+  return {
+    items,
+    pendingCount: items.length,
+  }
+}
+
+// ─── Linear Mutations ───────────────────────────────────────────────
+
+const UPDATE_ISSUE_STATE_MUTATION = `
+  mutation UpdateIssueState($issueId: String!, $stateId: String!) {
+    issueUpdate(id: $issueId, input: { stateId: $stateId }) {
+      success
+    }
+  }
+`
+
+const ADD_COMMENT_MUTATION = `
+  mutation AddComment($issueId: String!, $body: String!) {
+    commentCreate(input: { issueId: $issueId, body: $body }) {
+      success
+    }
+  }
+`
+
+const ADD_LABEL_MUTATION = `
+  mutation AddLabel($issueId: String!, $labelIds: [String!]!) {
+    issueUpdate(id: $issueId, input: { labelIds: $labelIds }) {
+      success
+    }
+  }
+`
+
+interface TeamStatesResponse {
+  data: {
+    workflowStates: {
+      nodes: { id: string; name: string; team: { id: string } }[]
+    }
+  }
+}
+
+interface TeamLabelsResponse {
+  data: {
+    issueLabels: {
+      nodes: { id: string; name: string }[]
+    }
+  }
+}
+
+interface IssueDetailResponse {
+  data: {
+    issue: {
+      id: string
+      team: { id: string }
+      labels: { nodes: { id: string }[] }
+    }
+  }
+}
+
+async function getIssueDetail(issueId: string): Promise<IssueDetailResponse> {
+  return linearQueryRaw<IssueDetailResponse>(
+    `query GetIssue($id: String!) {
+      issue(id: $id) {
+        id
+        team { id }
+        labels { nodes { id } }
+      }
+    }`,
+    { id: issueId },
+  )
+}
+
+async function findStateId(teamId: string, stateName: string): Promise<string | null> {
+  const response = await linearQueryRaw<TeamStatesResponse>(
+    `query TeamStates($teamId: String!) {
+      workflowStates(filter: { team: { id: { eq: $teamId } } }) {
+        nodes { id name team { id } }
+      }
+    }`,
+    { teamId },
+  )
+  const state = response.data.workflowStates.nodes.find((s) => s.name === stateName)
+  return state?.id ?? null
+}
+
+async function findOrCreateLabelId(name: string): Promise<string | null> {
+  const response = await linearQueryRaw<TeamLabelsResponse>(
+    `query FindLabel {
+      issueLabels(filter: { name: { eq: "${name}" } }) {
+        nodes { id name }
+      }
+    }`,
+    {},
+  )
+  if (response.data.issueLabels.nodes.length > 0) {
+    return response.data.issueLabels.nodes[0].id
+  }
+  return null
+}
+
+export async function updateIssueStatus(issueId: string, statusName: string): Promise<void> {
+  const detail = await getIssueDetail(issueId)
+  const teamId = detail.data.issue.team.id
+  const stateId = await findStateId(teamId, statusName)
+  if (!stateId) {
+    throw new Error(`Could not find state "${statusName}" for this team`)
+  }
+  await linearQueryRaw(UPDATE_ISSUE_STATE_MUTATION, {
+    issueId: detail.data.issue.id,
+    stateId,
+  })
+}
+
+export async function addIssueComment(issueId: string, body: string): Promise<void> {
+  const detail = await getIssueDetail(issueId)
+  await linearQueryRaw(ADD_COMMENT_MUTATION, {
+    issueId: detail.data.issue.id,
+    body,
+  })
+}
+
+export async function addIssueLabel(issueId: string, labelName: string): Promise<void> {
+  const detail = await getIssueDetail(issueId)
+  const labelId = await findOrCreateLabelId(labelName)
+  if (!labelId) {
+    throw new Error(`Could not find label "${labelName}"`)
+  }
+  const existingLabelIds = detail.data.issue.labels.nodes.map((l) => l.id)
+  await linearQueryRaw(ADD_LABEL_MUTATION, {
+    issueId: detail.data.issue.id,
+    labelIds: [...existingLabelIds, labelId],
+  })
 }

@@ -138,6 +138,30 @@ export interface ProcessMiningStats {
   issueCount: number
 }
 
+// Human Review
+export type ReviewReason =
+  | "low_confidence"
+  | "ambiguous_scope"
+  | "missing_context"
+  | "conflicting_signals"
+  | "manual_flag"
+
+export type ReviewDecision = "approve" | "reject" | "defer"
+
+export interface ReviewItem {
+  issue: LinearIssue
+  reason: ReviewReason
+  reasonDetail: string
+  confidence: number | null
+  flaggedAt: string
+  suggestedAction: string
+}
+
+export interface ReviewStats {
+  items: ReviewItem[]
+  pendingCount: number
+}
+
 // Devin Playbooks
 export interface Playbook {
   id: string
