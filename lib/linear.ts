@@ -113,7 +113,14 @@ async function linearQuery(query: string, variables: Record<string, unknown>): P
   return json
 }
 
-export async function fetchAllIssues(): Promise<LinearIssue[]> {
+// ─── In-Memory Cache ─────────────────────────────────────────────────
+
+const CACHE_TTL_MS = 60_000 // 1 minute
+
+let issueCache: { data: LinearIssue[]; timestamp: number } | null = null
+let inflightRequest: Promise<LinearIssue[]> | null = null
+
+async function fetchAllIssuesFromAPI(): Promise<LinearIssue[]> {
   const allIssues: LinearIssue[] = []
   let hasNextPage = true
   let cursor: string | undefined
@@ -149,6 +156,28 @@ export async function fetchAllIssues(): Promise<LinearIssue[]> {
   }
 
   return allIssues
+}
+
+export async function fetchAllIssues(): Promise<LinearIssue[]> {
+  if (issueCache && Date.now() - issueCache.timestamp < CACHE_TTL_MS) {
+    return issueCache.data
+  }
+
+  // Deduplicate concurrent requests: if a fetch is already in-flight, reuse it
+  if (inflightRequest) {
+    return inflightRequest
+  }
+
+  inflightRequest = fetchAllIssuesFromAPI()
+    .then((issues) => {
+      issueCache = { data: issues, timestamp: Date.now() }
+      return issues
+    })
+    .finally(() => {
+      inflightRequest = null
+    })
+
+  return inflightRequest
 }
 
 export async function fetchDashboardStats(): Promise<DashboardStats> {
