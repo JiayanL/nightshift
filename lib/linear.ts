@@ -330,7 +330,7 @@ export async function fetchStaleIssueStats(
     const threshold = thresholdMap.get(issue.status)
     if (threshold === undefined) continue
 
-    const staleDays = daysSince(issue.updatedAt)
+    const staleDays = daysSince(issue.createdAt)
 
     if (!bottleneckMap.has(issue.status)) {
       bottleneckMap.set(issue.status, { status: issue.status, staleCount: 0, totalCount: 0 })
