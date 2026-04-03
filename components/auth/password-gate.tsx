@@ -6,16 +6,10 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 
 const COOKIE_NAME = "nightshift-auth"
-const CORRECT_PASSWORD = "cognition-take-home"
 
 function getCookie(name: string): string | null {
   const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`))
   return match ? decodeURIComponent(match[1]) : null
-}
-
-function setCookie(name: string, value: string, days: number) {
-  const expires = new Date(Date.now() + days * 864e5).toUTCString()
-  document.cookie = `${name}=${encodeURIComponent(value)}; expires=${expires}; path=/; SameSite=Lax`
 }
 
 function subscribe() {
@@ -23,7 +17,7 @@ function subscribe() {
 }
 
 function getSnapshot(): boolean {
-  return getCookie(COOKIE_NAME) === "1"
+  return getCookie(COOKIE_NAME) !== null
 }
 
 function getServerSnapshot(): boolean {
@@ -35,17 +29,29 @@ export function PasswordGate({ children }: { children: ReactNode }) {
   const [authenticated, setAuthenticated] = useState(false)
   const [password, setPassword] = useState("")
   const [error, setError] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
 
   const isAuthenticated = authenticated || cookieAuth
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    if (password === CORRECT_PASSWORD) {
-      setCookie(COOKIE_NAME, "1", 7)
-      setAuthenticated(true)
-      setError(false)
-    } else {
+    setSubmitting(true)
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      })
+      if (res.ok) {
+        setAuthenticated(true)
+        setError(false)
+      } else {
+        setError(true)
+      }
+    } catch {
       setError(true)
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -81,8 +87,8 @@ export function PasswordGate({ children }: { children: ReactNode }) {
             {error && (
               <p className="text-xs text-destructive">Incorrect password</p>
             )}
-            <Button type="submit" className="w-full">
-              Enter
+            <Button type="submit" className="w-full" disabled={submitting}>
+              {submitting ? "Verifying..." : "Enter"}
             </Button>
           </form>
         </div>
