@@ -5,12 +5,26 @@ export function middleware(request: NextRequest) {
   const cookie = request.cookies.get(AUTH_COOKIE_NAME)
   const isAuthed = cookie?.value === AUTH_TOKEN
 
-  // Block API routes (except /api/auth) for unauthenticated users
-  if (request.nextUrl.pathname.startsWith("/api/") && !isAuthed) {
+  if (isAuthed) {
+    // Redirect authenticated users away from /login
+    if (request.nextUrl.pathname === "/login") {
+      return NextResponse.redirect(new URL("/", request.url))
+    }
+    return NextResponse.next()
+  }
+
+  // Allow /login page through for unauthenticated users
+  if (request.nextUrl.pathname === "/login") {
+    return NextResponse.next()
+  }
+
+  // Block unauthenticated API requests
+  if (request.nextUrl.pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
-  return NextResponse.next()
+  // Redirect unauthenticated page requests to /login
+  return NextResponse.redirect(new URL("/login", request.url))
 }
 
 export const config = {
