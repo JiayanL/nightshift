@@ -35,4 +35,13 @@ export const playbooks: Playbook[] = [
       "Produce a weekly health report on velocity, backlog, accuracy, and areas of concern.",
     icon: "bar-chart-3",
   },
+  {
+    id: "playbook-8e3cad8abf494447bb01b3c3856f5b83",
+    title: "Daily Planning",
+    macro: "!daily_plan",
+    description:
+      "Review all triaged tickets and surface the top 10 issues recommended for today's work, scored by impact, ease, urgency, and strategic value.",
+    icon: "calendar-check",
+    promptPlaceholder: "e.g. Focus on bugs only, skip XL issues",
+  },
 ]
