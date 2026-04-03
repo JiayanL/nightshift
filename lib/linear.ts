@@ -154,7 +154,7 @@ async function linearQuery(query: string, variables: Record<string, unknown>): P
 
 // ─── In-Memory Cache ─────────────────────────────────────────────────
 
-const CACHE_TTL_MS = 60_000 // 1 minute
+const CACHE_TTL_MS = 120_000 // 2 minutes
 
 let issueCache: { data: LinearIssue[]; timestamp: number } | null = null
 let inflightRequest: Promise<LinearIssue[]> | null = null
