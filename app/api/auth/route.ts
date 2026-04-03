@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createHash } from "crypto"
+import { AUTH_COOKIE_NAME, AUTH_TOKEN } from "@/lib/auth"
 
 const CORRECT_PASSWORD = "cognition-take-home"
-const AUTH_TOKEN = createHash("sha256")
-  .update("nightshift-auth-secret")
-  .digest("hex")
-  .slice(0, 32)
+
+export async function GET(request: NextRequest) {
+  const cookie = request.cookies.get(AUTH_COOKIE_NAME)
+  const authenticated = cookie?.value === AUTH_TOKEN
+  return NextResponse.json({ authenticated })
+}
 
 export async function POST(request: NextRequest) {
   const body = await request.json()
@@ -13,11 +15,11 @@ export async function POST(request: NextRequest) {
 
   if (password === CORRECT_PASSWORD) {
     const response = NextResponse.json({ success: true })
-    response.cookies.set("nightshift-auth", AUTH_TOKEN, {
+    response.cookies.set(AUTH_COOKIE_NAME, AUTH_TOKEN, {
       path: "/",
       maxAge: 60 * 60 * 24 * 7,
       sameSite: "lax",
-      httpOnly: false,
+      httpOnly: true,
     })
     return response
   }
