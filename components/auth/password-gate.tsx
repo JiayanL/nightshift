@@ -1,37 +1,25 @@
 "use client"
 
-import { useState, useSyncExternalStore, type ReactNode, type FormEvent } from "react"
+import { useState, useEffect, type ReactNode, type FormEvent } from "react"
 import { Moon } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 
-const COOKIE_NAME = "nightshift-auth"
-
-function getCookie(name: string): string | null {
-  const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`))
-  return match ? decodeURIComponent(match[1]) : null
-}
-
-function subscribe() {
-  return () => {}
-}
-
-function getSnapshot(): boolean {
-  return getCookie(COOKIE_NAME) !== null
-}
-
-function getServerSnapshot(): boolean {
-  return false
-}
-
 export function PasswordGate({ children }: { children: ReactNode }) {
-  const cookieAuth = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
   const [authenticated, setAuthenticated] = useState(false)
+  const [checking, setChecking] = useState(true)
   const [password, setPassword] = useState("")
   const [error, setError] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
-  const isAuthenticated = authenticated || cookieAuth
+  useEffect(() => {
+    fetch("/api/auth")
+      .then((res) => res.json())
+      .then((data: { authenticated: boolean }) => {
+        setAuthenticated(data.authenticated)
+      })
+      .finally(() => setChecking(false))
+  }, [])
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -55,7 +43,11 @@ export function PasswordGate({ children }: { children: ReactNode }) {
     }
   }
 
-  if (isAuthenticated) {
+  if (checking) {
+    return null
+  }
+
+  if (authenticated) {
     return <>{children}</>
   }
 
