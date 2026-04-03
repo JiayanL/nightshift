@@ -1,25 +1,16 @@
 "use client"
 
-import { useState, useEffect, type ReactNode, type FormEvent } from "react"
+import { useState, type FormEvent } from "react"
+import { useRouter } from "next/navigation"
 import { Moon } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 
-export function PasswordGate({ children }: { children: ReactNode }) {
-  const [authenticated, setAuthenticated] = useState(false)
-  const [checking, setChecking] = useState(true)
+export default function LoginPage() {
+  const router = useRouter()
   const [password, setPassword] = useState("")
   const [error, setError] = useState(false)
   const [submitting, setSubmitting] = useState(false)
-
-  useEffect(() => {
-    fetch("/api/auth")
-      .then((res) => res.json())
-      .then((data: { authenticated: boolean }) => {
-        setAuthenticated(data.authenticated)
-      })
-      .finally(() => setChecking(false))
-  }, [])
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -31,8 +22,7 @@ export function PasswordGate({ children }: { children: ReactNode }) {
         body: JSON.stringify({ password }),
       })
       if (res.ok) {
-        setAuthenticated(true)
-        setError(false)
+        router.push("/")
       } else {
         setError(true)
       }
@@ -41,14 +31,6 @@ export function PasswordGate({ children }: { children: ReactNode }) {
     } finally {
       setSubmitting(false)
     }
-  }
-
-  if (checking) {
-    return null
-  }
-
-  if (authenticated) {
-    return <>{children}</>
   }
 
   return (

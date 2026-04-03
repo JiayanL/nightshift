@@ -1,11 +1,6 @@
 import type { Metadata } from "next";
 import { Nunito_Sans, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { Sidebar } from "@/components/layout/sidebar";
-import { Shell } from "@/components/layout/shell";
-import { SidebarProvider } from "@/components/layout/sidebar-context";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { PasswordGate } from "@/components/auth/password-gate";
 
 const avenirAlt = Nunito_Sans({
   variable: "--font-avenir",
@@ -33,16 +28,7 @@ export default function RootLayout({
       lang="en"
       className={`${avenirAlt.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex">
-        <PasswordGate>
-          <TooltipProvider>
-            <SidebarProvider>
-              <Sidebar />
-              <Shell>{children}</Shell>
-            </SidebarProvider>
-          </TooltipProvider>
-        </PasswordGate>
-      </body>
+      <body className="min-h-full flex">{children}</body>
     </html>
   );
 }
