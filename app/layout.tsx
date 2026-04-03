@@ -5,6 +5,7 @@ import { Sidebar } from "@/components/layout/sidebar";
 import { Shell } from "@/components/layout/shell";
 import { SidebarProvider } from "@/components/layout/sidebar-context";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { PasswordGate } from "@/components/auth/password-gate";
 
 const avenirAlt = Nunito_Sans({
   variable: "--font-avenir",
@@ -33,12 +34,14 @@ export default function RootLayout({
       className={`${avenirAlt.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex">
-        <TooltipProvider>
-          <SidebarProvider>
-            <Sidebar />
-            <Shell>{children}</Shell>
-          </SidebarProvider>
-        </TooltipProvider>
+        <PasswordGate>
+          <TooltipProvider>
+            <SidebarProvider>
+              <Sidebar />
+              <Shell>{children}</Shell>
+            </SidebarProvider>
+          </TooltipProvider>
+        </PasswordGate>
       </body>
     </html>
   );
