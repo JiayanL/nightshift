@@ -14,6 +14,7 @@ import {
   Wrench,
   GitMerge,
   BarChart3,
+  CalendarCheck,
   Play,
   Loader2,
   CheckCircle2,
@@ -27,6 +28,7 @@ const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   wrench: Wrench,
   "git-merge": GitMerge,
   "bar-chart-3": BarChart3,
+  "calendar-check": CalendarCheck,
 }
 
 type TriggerState = "idle" | "loading" | "success" | "error"
